@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.idea/
+*.sqlite3
+db.sqlite3
+.env
+.env.*
+!.env.example
+esp8266_dht_led/secrets.h

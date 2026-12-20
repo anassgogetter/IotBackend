@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sensors MQTT Dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #17212b; }
+    .cards { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .card { border: 1px solid #ccd5df; border-radius: .75rem; padding: 1rem; min-width: 180px; }
+    .value { font-size: 2rem; font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ccd5df; padding: .55rem; text-align: left; }
+    th { background: #eef3f7; }
+    button { padding: .7rem 1rem; margin-right: .5rem; cursor: pointer; }
+    #status { min-height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>DHT11 Cold Chain — MQTT</h1>
+  <p>This page reads saved measurements from Django and sends LED commands through Mosquitto.</p>
+
+  <div class="cards">
+    <section class="card"><h2>Temperature</h2><div class="value" id="temperature">—</div></section>
+    <section class="card"><h2>Humidity</h2><div class="value" id="humidity">—</div></section>
+    <section class="card"><h2>Last reading</h2><div id="date">—</div></section>
+  </div>
+
+  <h2>Recent readings</h2>
+  <table>
+    <thead><tr><th>Date/time</th><th>Temperature (°C)</th><th>Humidity (%)</th></tr></thead>
+    <tbody id="readings"></tbody>
+  </table>
+
+  <h2>LED control</h2>
+  <!-- Django's token protects the command form against unwanted cross-site requests. -->
+  <form id="csrf-form" hidden>{% csrf_token %}</form>
+  <button type="button" onclick="sendLed('ON')">LED ON</button>
+  <button type="button" onclick="sendLed('OFF')">LED OFF</button>
+  <p id="status" role="status"></p>
+
+  <script>
+    async function refreshReadings() {
+      try {
+        // This endpoint reads SQLite; the MQTT subscriber writes new rows there.
+        const response = await fetch('/api/measurements/');
+        const result = await response.json();
+        const readings = result.data;
+        const latest = readings[0];
+        if (latest) {
+          document.getElementById('temperature').textContent = `${latest.temperature.toFixed(1)} °C`;
+          document.getElementById('humidity').textContent = `${latest.humidity.toFixed(1)} %`;
+          document.getElementById('date').textContent = latest.date;
+        }
+
+        const body = document.getElementById('readings');
+        body.replaceChildren();
+        for (const item of readings) {
+          const row = document.createElement('tr');
+          for (const value of [item.date, item.temperature, item.humidity]) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+          }
+          body.appendChild(row);
+        }
+      } catch (error) {
+        document.getElementById('status').textContent = `Could not load readings: ${error}`;
+      }
+    }
+
+    async function sendLed(state) {
+      const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      const body = new URLSearchParams({ state });
+      const response = await fetch('/api/devices/esp8266-001/led/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      const result = await response.json();
+      document.getElementById('status').textContent = response.ok
+        ? `Sent ${result.state} to ${result.topic}`
+        : `Command failed: ${result.error}`;
+    }
+
+    refreshReadings();
+    setInterval(refreshReadings, 2000); // Refresh displayed database data every 2 seconds.
+  </script>
+</body>
+</html>
