@@ -52,3 +52,9 @@ def led_command(request, device_id):
         return JsonResponse({"error": f"Could not reach MQTT broker: {exc}"}, status=503)
 
     return JsonResponse({"device": device_id, "state": state, "topic": topic})
+
+
+@require_GET
+def api_docs(request):
+    """Display the API contract and examples for the frontend developer."""
+    return render(request, "sensors/api_docs.html")

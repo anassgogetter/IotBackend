@@ -155,3 +155,142 @@ If the PC's Wi-Fi IP changes, update `MQTT_SERVER` in your local `secrets.h` and
 ## Share with a friend
 
 Your friend can clone the repository, open the cloned folder, follow sections 1–4, and create their own `esp8266_dht_led/secrets.h` from the example before uploading hardware code. For a private GitHub repository, add your friend as a collaborator so they can clone it. The repository should not contain `.venv`, SQLite data, or Wi-Fi credentials.
+
+## 6. API JSON pour l'application React Native
+
+Documentation complète : [http://127.0.0.1:8000/api/docs/](http://127.0.0.1:8000/api/docs/).
+
+Les routes GET utilisent les mesures enregistrées dans SQLite, y compris les mesures reçues via MQTT. L'index [http://127.0.0.1:8000/api/](http://127.0.0.1:8000/api/) permet de découvrir les endpoints. Les routes proposent aussi l'interface navigable de Django REST Framework. Pour obtenir uniquement le JSON, envoyer l'en-tête HTTP `Accept: application/json` ou ajouter `?format=json`.
+
+| Écran | Endpoint GET | Données |
+| --- | --- | --- |
+| Accueil | `/api/accueil/` | Dernière mesure, informations du capteur, catégories et graphique du jour |
+| Dashboard | `/api/dashboard/data/` | Données de l'accueil, minimum, maximum et moyenne du jour |
+| Historique | `/api/historique/?period=today` | Mesures filtrées, nombre total et statistiques |
+| Calendrier | `/api/historique/dates/` | Jours contenant des mesures |
+
+Les dates sont exprimées au format ISO 8601. Les jours correspondent au fuseau `Africa/Casablanca` configuré dans Django. Les températures sont en degrés Celsius et l'humidité en pourcentage.
+
+### Accueil
+
+`GET /api/accueil/` renvoie toujours la dernière mesure disponible. Le tableau `chart` contient les moyennes par heure, dans l'ordre chronologique, pour les deux onglets du graphique. Son champ `count` indique le nombre de mesures de l'heure. Il est possible de sélectionner un jour avec `/api/accueil/?date=2026-10-01`.
+
+Exemple réel issu du jeu de démonstration (graphique abrégé aux deux premières heures) :
+
+```json
+{
+  "date": "2026-12-20",
+  "device": {
+    "id": "esp8266-001",
+    "name": "ESP8266",
+    "status": "unknown",
+    "last_measurement_at": "2026-12-20T18:00:00Z"
+  },
+  "latest": {
+    "id": 2235,
+    "temperature": 21.7,
+    "humidity": 52.1,
+    "date": "2026-12-20T18:00:00Z"
+  },
+  "conditions": {
+    "temperature": "comfortable",
+    "humidity": "comfortable"
+  },
+  "chart": [
+    {"date": "2026-12-20T00:00:00+00:00", "hour": "00:00", "temperature": 19.0, "humidity": 60.8, "count": 1},
+    {"date": "2026-12-20T01:00:00+00:00", "hour": "01:00", "temperature": 18.6, "humidity": 60.2, "count": 1}
+  ]
+}
+```
+
+Les catégories sont destinées aux étiquettes d'affichage : température `cool` sous 18 °C, `hot` à partir de 27 °C, sinon `comfortable` ; humidité `dry` sous 40 %, `damp` à partir de 65 %, sinon `comfortable`. Le statut du capteur est `unknown` car la table des mesures ne contient pas d'état de connexion MQTT. Les données de démonstration ne permettent donc pas de confirmer une connexion physique.
+
+### Dashboard
+
+`GET /api/dashboard/data/` renvoie les mêmes champs que l'accueil ainsi qu'un objet `summary` calculé sur les mesures du jour. Le paramètre `date=YYYY-MM-DD` permet de choisir un autre jour pour le graphique et les statistiques. Les cartes max/min utilisent `summary.temperature` et `summary.humidity`.
+
+Exemple du champ `summary` réellement retourné :
+
+```json
+{
+  "count": 19,
+  "temperature": {"min": 18.3, "max": 22.5, "average": 20.4},
+  "humidity": {"min": 49.8, "max": 61.7, "average": 55.6}
+}
+```
+
+Le tableau `chart` sert aux deux onglets indépendants : température et humidité. La moyenne horaire utilise uniquement les mesures disponibles durant cette heure.
+
+### Historique
+
+Filtres de période :
+
+- Aujourd'hui : `/api/historique/?period=today`
+- Hier : `/api/historique/?period=yesterday`
+- 7 jours calendaires (aujourd'hui inclus) : `/api/historique/?period=7d`
+- 30 jours calendaires (aujourd'hui inclus) : `/api/historique/?period=30d`
+- Date précise : `/api/historique/?date=2026-10-01`
+
+Exemple réel pour `GET /api/historique/?period=yesterday&limit=2` :
+
+```json
+{
+  "period": "yesterday",
+  "start_date": "2026-12-19",
+  "end_date": "2026-12-19",
+  "summary": {
+    "count": 24,
+    "temperature": {"min": 18.3, "max": 22.9, "average": 20.6},
+    "humidity": {"min": 49.6, "max": 61.8, "average": 55.5}
+  },
+  "limit": 2,
+  "offset": 0,
+  "next_offset": 2,
+  "data": [
+    {"id": 2216, "temperature": 19.5, "humidity": 59.7, "date": "2026-12-19T23:00:00Z"},
+    {"id": 2215, "temperature": 20.1, "humidity": 57.3, "date": "2026-12-19T22:00:00Z"}
+  ]
+}
+```
+
+`data` contient les mesures individuelles, de la plus récente à la plus ancienne. La valeur `summary.count` est le nombre total de mesures de la période, indépendamment de la pagination. Le nombre de résultats par requête est limité à 100 par défaut et au maximum. Si `next_offset` est non nul, demander la page suivante en donnant cette valeur au paramètre `offset`. Les moyennes, minimums et maximums de la période sont arrondis à une décimale.
+
+Pour remplir le calendrier, `GET /api/historique/dates/` renvoie les dates disponibles dans l'ordre décroissant :
+
+```json
+{"dates": ["2026-12-20", "2026-12-19", "2026-12-18"]}
+```
+
+Cet extrait ne contient que les trois premières dates. Lorsque la période ne contient aucune mesure, `data` et `chart` sont des listes vides, le total vaut zéro et les statistiques valent `null`. Si la base est vide, `latest` vaut également `null`. Un paramètre invalide renvoie HTTP 400.
+
+Le dashboard HTML existant (`/api/dashboard/`), `/list/`, `/admin/` et `/api/measurements/` restent disponibles.
+
+## 7. Comptes et accusés de réception
+
+Le modèle User fourni par Django (table auth_user) conserve les identifiants et les mots de passe hachés. Le superutilisateur existant est réservé au développeur. Les groupes AdminClient et Operateur identifient les deux rôles de l'application mobile. La table sensors_operatorassignment relie chaque opérateur à son administrateur client. La table sensors_accusereception stocke l'identifiant de l'opérateur, le titre, le message et la date.
+
+Procédure de mise en route :
+
+1. Se connecter au Django Admin avec le compte développeur existant.
+2. Ouvrir [http://127.0.0.1:8000/api/dev/adminclients/](http://127.0.0.1:8000/api/dev/adminclients/) dans le même navigateur pour créer un administrateur client avec une adresse e-mail et un mot de passe.
+3. L'administrateur client se connecte via POST /api/auth/login/ et reçoit un jeton.
+4. Il utilise POST /api/admin/operateurs/ pour créer ses propres opérateurs.
+5. Les opérateurs se connectent via le même login et peuvent envoyer leurs accusés via POST /api/accuses/. L'administrateur client consulte les accusés de ses opérateurs avec GET /api/accuses/.
+
+| Méthode | Endpoint | Accès |
+| --- | --- | --- |
+| GET, POST | /api/dev/adminclients/ | Développeur, session Django Admin |
+| GET, PUT, PATCH, DELETE | /api/dev/adminclients/{id}/ | Développeur, session Django Admin |
+| POST | /api/auth/login/ | AdminClient et Opérateur, e-mail + mot de passe |
+| POST | /api/auth/logout/ | Compte mobile connecté |
+| GET, PATCH | /api/auth/me/ | Profil mobile connecté |
+| POST | /api/auth/change-password/ | Compte mobile connecté |
+| GET, POST | /api/admin/operateurs/ | AdminClient et ses propres comptes |
+| GET, PUT, PATCH, DELETE | /api/admin/operateurs/{id}/ | AdminClient et son opérateur |
+| POST | /api/accuses/ | Opérateur connecté |
+| GET | /api/accuses/ | AdminClient (ses opérateurs) ou Opérateur (ses propres accusés) |
+| GET | /api/accuses/{id}/ | Lecture dans le périmètre du compte |
+
+Les routes mobiles protégées attendent l'en-tête Authorization: Token suivi du jeton reçu à la connexion. Une modification de mot de passe ou d'e-mail révoque le jeton. La suppression d'un compte ayant des relations ou historiques est protégée (HTTP 409) ; PATCH is_active=false permet de désactiver ce compte. Les accusés de réception ne sont pas modifiables via les API.
+
+Les paramètres et exemples de réponses sont détaillés dans [la documentation API](http://127.0.0.1:8000/api/docs/). Aucun compte client ni opérateur n'est créé automatiquement par les migrations.

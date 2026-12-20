@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation API — IoTBackend</title>
+  <style>
+    :root { color-scheme: light; --ink:#17253a; --muted:#53657b; --blue:#087aa9; --line:#dbe5ef; --surface:#fff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f1f5fa; color:var(--ink); font:15px/1.65 system-ui,sans-serif; }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .hero { max-width:1120px; margin:auto; padding:38px 26px 32px; }
+    h1 { margin:0 0 8px; font-size:clamp(27px,4vw,38px); line-height:1.2; letter-spacing:-.035em; }
+    h2 { margin:0; font-size:21px; letter-spacing:-.02em; }
+    h3 { font-size:15px; margin:20px 0 8px; }
+    p { margin:8px 0; }
+    .subtitle,.note { color:var(--muted); }
+    a { color:var(--blue); text-underline-offset:3px; }
+    .layout { max-width:1120px; margin:0 auto; padding:24px 26px 48px; display:grid; grid-template-columns:208px minmax(0,1fr); gap:24px; align-items:start; }
+    nav { position:sticky; top:20px; background:white; border:1px solid var(--line); border-radius:12px; padding:14px; }
+    nav strong { display:block; padding:5px 8px 9px; }
+    nav a { display:block; text-decoration:none; color:var(--muted); padding:5px 8px; border-radius:6px; }
+    nav a:hover, nav a:focus-visible { background:#e8f3fa; color:var(--blue); }
+    main { min-width:0; }
+    section { background:white; border:1px solid var(--line); border-radius:12px; margin-bottom:16px; padding:22px; scroll-margin:16px; }
+    .route { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 12px; margin-top:12px; background:#eef6fa; border-radius:8px; }
+    .route code { overflow-wrap:anywhere; color:#183b51; font-weight:600; }
+    .method { border-radius:5px; font-weight:750; font-size:11px; line-height:1; padding:7px 9px; background:#d5f2e7; color:#176549; }
+    .post { background:#fff0d7; color:#925309; }
+    .try { margin-left:auto; font-size:13px; font-weight:600; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; background:#f7f9fc; }
+    code { font-family:Consolas,monospace; font-size:.91em; }
+    p code, td code { background:#edf3f8; padding:2px 4px; border-radius:4px; overflow-wrap:anywhere; }
+    pre { margin:10px 0 0; color:#e5eef9; background:#182b40; border-radius:8px; padding:16px; overflow:auto; line-height:1.55; font-size:13px; }
+    .callout { padding:12px 15px; border-radius:8px; background:#e7f3fa; color:#284b60; }
+    .status { font-weight:650; color:#217052; }
+    .examples { margin:10px 0; padding-left:20px; overflow-wrap:anywhere; }
+    @media(max-width:760px) { .layout { grid-template-columns:1fr; padding:16px; gap:16px; } nav { position:static; } nav a { display:inline-block; } section { padding:16px; } .hero { padding:24px 16px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hero">
+      <h1>Documentation API IoTBackend</h1>
+      <p class="subtitle">Contrats HTTP pour les mesures DHT11, les écrans React Native et les commandes MQTT.</p>
+      <p><a href="{% url 'api-index' %}">Index des API</a> · <a href="{% url 'mqtt-dashboard' %}">Dashboard web</a> · <a href="{% url 'admin:index' %}">Administration Django</a></p>
+    </div>
+  </header>
+  <div class="layout">
+    <nav aria-label="Sommaire">
+      <strong>Points d'accès</strong>
+      <a href="#general">Conventions</a>
+      <a href="#index">Index des API</a>
+      <a href="#accueil">Accueil</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#historique">Historique</a>
+      <a href="#dates">Calendrier</a>
+      <a href="#liste">Toutes les mesures</a>
+      <a href="#creation">Créer une mesure</a>
+      <a href="#recentes">Mesures récentes</a>
+      <a href="#led">Commande LED</a>
+      <a href="#authentication">Authentification</a>
+      <a href="#profile">Profil</a>
+      <a href="#adminclients">Administrateurs clients</a>
+      <a href="#operators">Opérateurs</a>
+      <a href="#acknowledgments">Accusés de réception</a>
+      <a href="#pages">Pages HTML</a>
+    </nav>
+    <main>
+      <section id="general">
+        <h2>Conventions</h2>
+        <p>URL de base locale <code>{{ request.scheme }}://{{ request.get_host }}</code>.</p>
+        <p>Les réponses JSON utilisent des températures en °C, des humidités en % et des dates au format ISO 8601. Les jours sont calculés dans le fuseau horaire du projet, Africa/Casablanca.</p>
+        <p>Pour les routes Django REST Framework, utilisez l'en-tête <code>Accept: application/json</code> ou le paramètre <code>format=json</code>. Par défaut, le navigateur peut afficher l'interface REST navigable.</p>
+        <div class="callout"><strong>Historique</strong> — Limite de 100 mesures par réponse. La valeur <code>next_offset</code> permet de charger la page suivante. Les statistiques restent calculées sur toute la période sélectionnée.</div>
+        <p class="note">Les exemples ci-dessous sont issus d'un jeu de démonstration. Les valeurs et dates changent selon le contenu de la base.</p>
+      </section>
+
+      <section id="index">
+        <h2>Index des API</h2>
+        <div class="route"><span class="method">GET</span><code>/api/</code><a class="try" href="{% url 'api-index' %}?format=json">Voir le JSON ↗</a></div>
+        <p>Liste des liens des endpoints destinés à React et de la documentation. Aucun paramètre obligatoire.</p>
+        <h3>Réponse <span class="status">200 OK</span></h3>
+        <pre><code>{
+  "accueil": "{{ request.scheme }}://{{ request.get_host }}/api/accueil/",
+  "dashboard": "{{ request.scheme }}://{{ request.get_host }}/api/dashboard/data/",
+  "historique": "{{ request.scheme }}://{{ request.get_host }}/api/historique/",
+  "dates": "{{ request.scheme }}://{{ request.get_host }}/api/historique/dates/",
+  "documentation": "{{ request.scheme }}://{{ request.get_host }}/api/docs/",
+  "login": "{{ request.scheme }}://{{ request.get_host }}/api/auth/login/",
+  "logout": "{{ request.scheme }}://{{ request.get_host }}/api/auth/logout/",
+  "profil": "{{ request.scheme }}://{{ request.get_host }}/api/auth/me/",
+  "change_password": "{{ request.scheme }}://{{ request.get_host }}/api/auth/change-password/",
+  "adminclients": "{{ request.scheme }}://{{ request.get_host }}/api/dev/adminclients/",
+  "operateurs": "{{ request.scheme }}://{{ request.get_host }}/api/admin/operateurs/",
+  "accuses": "{{ request.scheme }}://{{ request.get_host }}/api/accuses/"
+}</code></pre>
+      </section>
+
+      <section id="accueil">
+        <h2>Accueil</h2>
+        <div class="route"><span class="method">GET</span><code>/api/accueil/</code><a class="try" href="{% url 'api-accueil' %}?format=json">Voir le JSON ↗</a></div>
+        <p>Dernière mesure disponible, informations du capteur, catégories d'affichage et moyennes horaires du jour. Le tableau <code>chart</code> alimente les onglets température et humidité.</p>
+        <h3>Paramètres de requête</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Paramètre</th><th>Type / défaut</th><th>Description</th></tr></thead>
+          <tbody><tr><td><code>date</code></td><td>YYYY-MM-DD / aujourd'hui</td><td>Jour du graphique, facultatif. La dernière mesure reste la plus récente de la base.</td></tr></tbody>
+        </table></div>
+        <h3>Réponse <span class="status">200 OK</span> (extrait)</h3>
+        <pre><code>{
+  "date": "2026-12-20",
+  "device": {
+    "id": "esp8266-001",
+    "name": "ESP8266",
+    "status": "unknown",
+    "last_measurement_at": "2026-12-20T18:00:00Z"
+  },
+  "latest": {
+    "id": 2235,
+    "temperature": 21.7,
+    "humidity": 52.1,
+    "date": "2026-12-20T18:00:00Z"
+  },
+  "conditions": {
+    "temperature": "comfortable",
+    "humidity": "comfortable"
+  },
+  "chart": [
+    {
+      "date": "2026-12-20T00:00:00+00:00",
+      "hour": "00:00",
+      "temperature": 19.0,
+      "humidity": 60.8,
+      "count": 1
+    }
+  ]
+}</code></pre>
+        <p class="note"><code>count</code> indique le nombre de mesures de l'heure. <code>latest</code> vaut null si la base est vide. <code>status</code> reste unknown car aucun état de connexion physique n'est enregistré.</p>
+        <p>Catégories disponibles&nbsp;: <code>cool</code> sous 18 °C, <code>hot</code> à partir de 27 °C, sinon <code>comfortable</code>. Pour l'humidité, <code>dry</code> sous 40 %, <code>damp</code> à partir de 65 %, sinon <code>comfortable</code>. Une date invalide renvoie HTTP 400.</p>
+      </section>
+
+      <section id="dashboard">
+        <h2>Dashboard React</h2>
+        <div class="route"><span class="method">GET</span><code>/api/dashboard/data/</code><a class="try" href="{% url 'api-dashboard-data' %}?format=json">Voir le JSON ↗</a></div>
+        <p>Retourne les mêmes champs et paramètres que <a href="#accueil">l'accueil</a>, avec les statistiques de température et d'humidité du jour sélectionné.</p>
+        <h3>Paramètres de requête</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Paramètre</th><th>Type / défaut</th><th>Description</th></tr></thead>
+          <tbody><tr><td><code>date</code></td><td>YYYY-MM-DD / aujourd'hui</td><td>Jour des graphiques et statistiques, facultatif.</td></tr></tbody>
+        </table></div>
+        <h3>Réponse <span class="status">200 OK</span> (objet supplémentaire)</h3>
+        <pre><code>{
+  "summary": {
+    "count": 19,
+    "temperature": {
+      "min": 18.3,
+      "max": 22.5,
+      "average": 20.4
+    },
+    "humidity": {
+      "min": 49.8,
+      "max": 61.7,
+      "average": 55.6
+    }
+  }
+}</code></pre>
+        <p class="note">La réponse complète contient aussi date, device, latest, conditions et chart. Les statistiques sont null si aucune mesure ne correspond au jour. Une date invalide renvoie HTTP 400.</p>
+      </section>
+
+      <section id="historique">
+        <h2>Historique</h2>
+        <div class="route"><span class="method">GET</span><code>/api/historique/</code><a class="try" href="{% url 'api-historique' %}?period=30d&amp;format=json">Voir 100 mesures ↗</a></div>
+        <p>Statistiques et mesures individuelles, triées de la plus récente à la plus ancienne.</p>
+        <h3>Paramètres de requête</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Paramètre</th><th>Type / défaut</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>period</code></td><td>today, yesterday, 7d, 30d / today</td><td>Filtre calendaire correspondant aux boutons de l'interface. Les périodes 7d et 30d incluent aujourd'hui.</td></tr>
+            <tr><td><code>date</code></td><td>YYYY-MM-DD / facultatif</td><td>Jour précis choisi dans le calendrier. Utiliser date ou period.</td></tr>
+            <tr><td><code>limit</code></td><td>entier de 1 à 100 / 100</td><td>Nombre maximum de mesures par page.</td></tr>
+            <tr><td><code>offset</code></td><td>entier ≥ 0 / 0</td><td>Nombre de mesures à ignorer avant la page.</td></tr>
+          </tbody>
+        </table></div>
+        <ul class="examples">
+          <li><a href="{% url 'api-historique' %}?period=today">Aujourd'hui</a> · <a href="{% url 'api-historique' %}?period=yesterday">Hier</a></li>
+          <li><a href="{% url 'api-historique' %}?period=7d">7 jours</a> · <a href="{% url 'api-historique' %}?period=30d">30 jours</a></li>
+          <li><a href="{% url 'api-historique' %}?date=2026-10-01">Date précise (01/10/2026)</a></li>
+          <li><a href="{% url 'api-historique' %}?period=30d&amp;offset=100">Page suivante des 30 jours</a></li>
+        </ul>
+        <h3>Réponse <span class="status">200 OK</span> pour <code>?period=yesterday&amp;limit=2</code></h3>
+        <pre><code>{
+  "period": "yesterday",
+  "start_date": "2026-12-19",
+  "end_date": "2026-12-19",
+  "summary": {
+    "count": 24,
+    "temperature": {"min": 18.3, "max": 22.9, "average": 20.6},
+    "humidity": {"min": 49.6, "max": 61.8, "average": 55.5}
+  },
+  "limit": 2,
+  "offset": 0,
+  "next_offset": 2,
+  "data": [
+    {"id": 2216, "temperature": 19.5, "humidity": 59.7, "date": "2026-12-19T23:00:00Z"},
+    {"id": 2215, "temperature": 20.1, "humidity": 57.3, "date": "2026-12-19T22:00:00Z"}
+  ]
+}</code></pre>
+        <p><code>summary.count</code> est le total de la période. Pour charger la page suivante, utiliser <code>offset=next_offset</code> en conservant les mêmes filtres. <code>next_offset: null</code> indique la dernière page.</p>
+        <h3>Erreur HTTP 400</h3>
+        <p>Un paramètre invalide, une limite supérieure à 100 ou l'utilisation simultanée de date et period retourne un message de validation JSON.</p>
+        <pre><code>{"limit": ["Ensure this value is less than or equal to 100."]}</code></pre>
+        <p class="note">Si la période est vide, count vaut zéro, les statistiques valent null, data est vide et next_offset vaut null.</p>
+      </section>
+
+      <section id="dates">
+        <h2>Calendrier</h2>
+        <div class="route"><span class="method">GET</span><code>/api/historique/dates/</code><a class="try" href="{% url 'api-historique-dates' %}?format=json">Voir le JSON ↗</a></div>
+        <p>Dates distinctes contenant des mesures, dans l'ordre décroissant. Aucun paramètre obligatoire.</p>
+        <h3>Réponse <span class="status">200 OK</span> (extrait)</h3>
+        <pre><code>{"dates": ["2026-12-20", "2026-12-19", "2026-12-18"]}</code></pre>
+      </section>
+
+      <section id="liste">
+        <h2>Toutes les mesures</h2>
+        <div class="route"><span class="method">GET</span><code>/list/</code><a class="try" href="{% url 'measurement-list' %}?format=json">Voir le JSON ↗</a></div>
+        <p>Renvoie toutes les mesures SQLite, triées par date décroissante. Aucun paramètre obligatoire.</p>
+        <h3>Réponse <span class="status">200 OK</span> (extrait)</h3>
+        <pre><code>{
+  "data": [
+    {"id": 2235, "temperature": 21.7, "humidity": 52.1, "date": "2026-12-20T18:00:00Z"}
+  ]
+}</code></pre>
+      </section>
+
+      <section id="creation">
+        <h2>Créer une mesure</h2>
+        <div class="route"><span class="method post">POST</span><code>/post/</code></div>
+        <p>Enregistre une mesure manuellement via HTTP. Envoyer le corps en JSON avec <code>Content-Type: application/json</code>.</p>
+        <h3>Paramètres du corps</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>temperature</code></td><td>nombre, obligatoire</td><td>Température en °C.</td></tr>
+            <tr><td><code>humidity</code></td><td>nombre, obligatoire</td><td>Humidité en %.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Requête</h3>
+        <pre><code>{"temperature": 22.5, "humidity": 48.0}</code></pre>
+        <h3>Réponse <span class="status">201 Created</span> (exemple)</h3>
+        <pre><code>{"id": 2236, "temperature": 22.5, "humidity": 48.0, "date": "2026-12-20T19:00:00Z"}</code></pre>
+        <p>HTTP 400 si un champ requis est absent ou invalide. L'identifiant et la date sont générés par Django.</p>
+      </section>
+
+      <section id="recentes">
+        <h2>Mesures récentes du dashboard web</h2>
+        <div class="route"><span class="method">GET</span><code>/api/measurements/</code><a class="try" href="{% url 'mqtt-measurements' %}">Voir le JSON ↗</a></div>
+        <p>Renvoie jusqu'aux 50 dernières mesures pour l'ancien dashboard HTML. Aucun paramètre obligatoire.</p>
+        <h3>Réponse <span class="status">200 OK</span> (extrait)</h3>
+        <pre><code>{
+  "data": [
+    {"temperature": 21.7, "humidity": 52.1, "date": "2026-12-20 18:00:00"}
+  ]
+}</code></pre>
+        <p class="note">Cette route utilise une date locale au format YYYY-MM-DD HH:MM:SS.</p>
+      </section>
+
+      <section id="led">
+        <h2>Commande LED MQTT</h2>
+        <div class="route"><span class="method post">POST</span><code>/api/devices/{device_id}/led/</code></div>
+        <p>Publie une commande sur le broker MQTT. Envoyer le formulaire <code>application/x-www-form-urlencoded</code> avec une protection CSRF valide.</p>
+        <h3>Paramètres</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Champ</th><th>Emplacement</th><th>Valeurs</th></tr></thead>
+          <tbody>
+            <tr><td><code>device_id</code></td><td>URL</td><td>Identifiant du dispositif, par exemple esp8266-001.</td></tr>
+            <tr><td><code>state</code></td><td>Corps du formulaire</td><td>ON ou OFF, obligatoire.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Requête</h3>
+        <pre><code>POST /api/devices/esp8266-001/led/
+state=ON</code></pre>
+        <h3>Réponse <span class="status">200 OK</span></h3>
+        <pre><code>{
+  "device": "esp8266-001",
+  "state": "ON",
+  "topic": "devices/esp8266-001/cmd/led"
+}</code></pre>
+        <p>HTTP 400 si la commande est invalide. HTTP 503 si le broker est inaccessible. Une protection CSRF invalide entraîne HTTP 403. Le dashboard web fournit les boutons et le jeton CSRF nécessaires.</p>
+      </section>
+
+      <section id="authentication">
+        <h2>Authentification et rôles</h2>
+        <p>Les comptes utilisent le modèle User de Django. Le développeur est le superutilisateur Django. Les administrateurs clients et les opérateurs se connectent par e-mail et mot de passe.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Rôle</th><th>Accès</th></tr></thead>
+          <tbody>
+            <tr><td><code>dev</code></td><td>Session Django Admin, gestion des administrateurs clients.</td></tr>
+            <tr><td><code>adminclient</code></td><td>Gestion de ses opérateurs et consultation de leurs accusés.</td></tr>
+            <tr><td><code>operateur</code></td><td>Création et consultation de ses propres accusés.</td></tr>
+          </tbody>
+        </table></div>
+
+        <div class="route"><span class="method post">POST</span><code>/api/auth/login/</code><a class="try" href="{% url 'api-login' %}">Formulaire ↗</a></div>
+        <p>Connexion des administrateurs clients et opérateurs. Envoyer <code>email</code> et <code>password</code>, tous deux obligatoires, en JSON.</p>
+        <h3>Requête</h3>
+        <pre><code>{"email": "client@example.com", "password": "mot-de-passe"}</code></pre>
+        <h3>Réponse <span class="status">200 OK</span></h3>
+        <pre><code>{
+  "token": "TOKEN_EXEMPLE",
+  "user": {
+    "id": 2,
+    "email": "client@example.com",
+    "first_name": "Client",
+    "last_name": "",
+    "role": "adminclient",
+    "is_active": true
+  }
+}</code></pre>
+        <p>HTTP 400 pour des champs invalides ou manquants, HTTP 401 pour des identifiants incorrects, un compte désactivé ou un rôle non autorisé.</p>
+        <p class="callout">Pour les routes mobiles protégées, transmettre <code>Authorization: Token &lt;token&gt;</code>. Un jeton absent ou invalide retourne HTTP 401, et un rôle insuffisant HTTP 403. Utiliser HTTPS hors du développement local.</p>
+
+        <div class="route"><span class="method post">POST</span><code>/api/auth/logout/</code></div>
+        <p>Révoque le jeton courant. Aucun corps requis. Authentification par jeton obligatoire.</p>
+        <h3>Réponse <span class="status">204 No Content</span></h3>
+        <p>Aucun corps de réponse. Le jeton ne peut plus être utilisé.</p>
+      </section>
+
+      <section id="profile">
+        <h2>Profil connecté</h2>
+        <div class="route"><span class="method">GET</span><code>/api/auth/me/</code></div>
+        <p>Renvoie le compte de l'administrateur client ou de l'opérateur authentifié. Aucun paramètre.</p>
+        <pre><code>{
+  "id": 3,
+  "email": "operateur@example.com",
+  "first_name": "Opérateur",
+  "last_name": "",
+  "role": "operateur",
+  "is_active": true
+}</code></pre>
+        <div class="route"><span class="method post">PATCH</span><code>/api/auth/me/</code></div>
+        <p>Modifie son propre profil. Champs facultatifs <code>first_name</code>, <code>last_name</code> et <code>email</code>. Lors d'un changement d'e-mail, <code>current_password</code> est obligatoire pour confirmer l'identité.</p>
+        <pre><code>{"first_name": "Younes", "last_name": "Toufali"}</code></pre>
+        <p>HTTP 200 renvoie le profil mis à jour. Un changement d'e-mail révoque le jeton. HTTP 400 pour une adresse déjà utilisée ou un mot de passe actuel incorrect.</p>
+        <div class="route"><span class="method post">POST</span><code>/api/auth/change-password/</code></div>
+        <p>Change le mot de passe. Envoyer deux chaînes obligatoires, <code>current_password</code> et <code>new_password</code>.</p>
+        <pre><code>{"current_password": "ancien-mot-de-passe", "new_password": "nouveau-mot-de-passe"}</code></pre>
+        <p>HTTP 204 et révocation du jeton après succès. HTTP 400 pour un mot de passe actuel incorrect. Se reconnecter avec les nouveaux identifiants.</p>
+      </section>
+
+      <section id="adminclients">
+        <h2>Gestion des administrateurs clients (développeur)</h2>
+        <p>Se connecter d'abord au <a href="{% url 'admin:index' %}">Django Admin</a> avec le compte développeur existant. Ces routes utilisent ensuite la session Django et la protection CSRF. Le développeur peut également accéder au formulaire de création dans l'interface REST navigable.</p>
+        <div class="route"><span class="method">GET</span><span class="method post">POST</span><code>/api/dev/adminclients/</code><a class="try" href="{% url 'api-adminclient-list' %}">Ouvrir le formulaire ↗</a></div>
+        <p>GET renvoie la liste des administrateurs clients. POST crée un compte avec le rôle <code>adminclient</code>. Aucun paramètre de requête pour GET.</p>
+        <h3>Corps POST</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>email</code></td><td>adresse unique, obligatoire</td><td>Identifiant de connexion du client.</td></tr>
+            <tr><td><code>password</code></td><td>chaîne, obligatoire</td><td>Mot de passe initial.</td></tr>
+            <tr><td><code>first_name</code>, <code>last_name</code></td><td>chaînes, facultatives</td><td>Prénom et nom.</td></tr>
+            <tr><td><code>is_active</code></td><td>booléen / true</td><td>Compte actif ou désactivé.</td></tr>
+          </tbody>
+        </table></div>
+        <pre><code>{"email": "client@example.com", "password": "mot-de-passe", "first_name": "Client"}</code></pre>
+        <h3>Réponse <span class="status">201 Created</span></h3>
+        <pre><code>{
+  "id": 2,
+  "email": "client@example.com",
+  "first_name": "Client",
+  "last_name": "",
+  "role": "adminclient",
+  "is_active": true
+}</code></pre>
+        <p>GET retourne un tableau de ces objets avec HTTP 200. Les mots de passe ne figurent jamais dans les réponses.</p>
+        <div class="route"><span class="method">GET</span><span class="method post">PUT · PATCH · DELETE</span><code>/api/dev/adminclients/{id}/</code></div>
+        <p>Le paramètre d'URL <code>id</code> est l'identifiant entier du compte. GET lit, PUT/PATCH modifie les champs décrits ci-dessus (mot de passe facultatif en modification), DELETE supprime le compte.</p>
+        <p>HTTP 200 pour lecture et modification, HTTP 204 pour suppression. HTTP 409 si le client possède des opérateurs&nbsp;; utiliser <code>{"is_active": false}</code> via PATCH pour désactiver sans perdre les relations. HTTP 400 pour une adresse déjà utilisée et HTTP 404 pour un identifiant inexistant. HTTP 403 si la session n'est pas celle du développeur.</p>
+      </section>
+
+      <section id="operators">
+        <h2>Gestion des opérateurs (administrateur client)</h2>
+        <div class="route"><span class="method">GET</span><span class="method post">POST</span><code>/api/admin/operateurs/</code></div>
+        <p>GET liste uniquement les opérateurs du client connecté. POST crée un opérateur et établit automatiquement son rattachement à l'administrateur client identifié par le jeton. Aucun paramètre de requête pour GET.</p>
+        <h3>Corps POST</h3>
+        <p>Les paramètres sont <code>email</code>, <code>password</code> (obligatoires), <code>first_name</code>, <code>last_name</code> et <code>is_active</code> (facultatifs). Le rôle et l'identifiant de l'administrateur sont attribués par le serveur.</p>
+        <pre><code>{"email": "operateur@example.com", "password": "mot-de-passe", "first_name": "Opérateur"}</code></pre>
+        <h3>Réponse <span class="status">201 Created</span></h3>
+        <pre><code>{
+  "id": 3,
+  "email": "operateur@example.com",
+  "first_name": "Opérateur",
+  "last_name": "",
+  "role": "operateur",
+  "is_active": true
+}</code></pre>
+        <p>GET renvoie un tableau de comptes identiques avec HTTP 200. Aucun nombre d'opérateurs n'est imposé.</p>
+        <div class="route"><span class="method">GET</span><span class="method post">PUT · PATCH · DELETE</span><code>/api/admin/operateurs/{id}/</code></div>
+        <p>Lire, modifier ou supprimer son opérateur. PUT/PATCH prennent les mêmes champs facultatifs ou requis selon la mise à jour. Les mots de passe sont uniquement acceptés en entrée, jamais retournés.</p>
+        <p>HTTP 200 pour lecture/modification, 204 pour suppression, 404 si le compte n'existe pas ou appartient à un autre client. HTTP 409 si l'opérateur a des accusés de réception&nbsp;; le désactiver avec <code>{"is_active": false}</code> conserve son historique. HTTP 400 en cas d'entrée invalide ou d'adresse déjà utilisée.</p>
+      </section>
+
+      <section id="acknowledgments">
+        <h2>Accusés de réception</h2>
+        <div class="route"><span class="method post">POST</span><code>/api/accuses/</code></div>
+        <p>Un opérateur authentifié peut signaler un problème. Le serveur enregistre automatiquement l'identifiant de l'opérateur connecté, le titre, le message et la date de création.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>title</code></td><td>chaîne, obligatoire, 150 caractères max.</td><td>Titre ou nom du problème.</td></tr>
+            <tr><td><code>message</code></td><td>texte, obligatoire</td><td>Description du problème.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Requête</h3>
+        <pre><code>{"title": "Température élevée", "message": "Le capteur indique une température anormale."}</code></pre>
+        <h3>Réponse <span class="status">201 Created</span></h3>
+        <pre><code>{
+  "id": 1,
+  "operator": 3,
+  "operator_email": "operateur@example.com",
+  "title": "Température élevée",
+  "message": "Le capteur indique une température anormale.",
+  "created_at": "2026-12-20T19:00:00Z"
+}</code></pre>
+        <div class="route"><span class="method">GET</span><code>/api/accuses/</code></div>
+        <p>HTTP 200 renvoie un tableau d'accusés. L'administrateur client voit les accusés de ses propres opérateurs. L'opérateur voit ceux qu'il a envoyés. Aucun paramètre requis.</p>
+        <div class="route"><span class="method">GET</span><code>/api/accuses/{id}/</code></div>
+        <p>HTTP 200 renvoie l'objet d'accusé correspondant à l'identifiant. HTTP 404 pour un accusé inexistant ou appartenant à un autre client. Les accusés ne sont pas modifiables via cette API.</p>
+        <p>HTTP 400 pour un titre ou message invalide, HTTP 403 si un administrateur tente de créer un accusé, et HTTP 401 si le jeton est absent ou invalide.</p>
+      </section>
+      <section id="pages">
+        <h2>Pages HTML</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Méthode</th><th>URL</th><th>Réponse attendue</th></tr></thead>
+          <tbody>
+            <tr><td>GET</td><td><a href="{% url 'api-docs' %}">/api/docs/</a></td><td>Cette documentation HTML.</td></tr>
+            <tr><td>GET</td><td><a href="{% url 'mqtt-dashboard' %}">/api/dashboard/</a></td><td>Dashboard HTML MQTT.</td></tr>
+            <tr><td>GET</td><td><a href="{% url 'admin:index' %}">/admin/</a></td><td>Administration Django avec authentification.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
